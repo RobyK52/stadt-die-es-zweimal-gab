@@ -322,39 +322,31 @@ button{background:#263b40;color:#fffaf0;cursor:pointer}
     }
   }
   sliders.forEach(input => input.addEventListener('input',() => draw(true)));
-  async function playPfuiTone() {
+  async function playWrongAnswerTone() {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return;
     const audio = new AudioContext();
     try {
       await audio.resume();
-      const now = audio.currentTime;
-      const tone = audio.createOscillator();
-      const gain = audio.createGain();
-      tone.type = 'triangle';
-      tone.frequency.setValueAtTime(280,now);
-      tone.frequency.exponentialRampToValueAtTime(105,now+.28);
-      gain.gain.setValueAtTime(.12,now);
-      gain.gain.exponentialRampToValueAtTime(.001,now+.32);
-      tone.connect(gain);
-      gain.connect(audio.destination);
-      tone.onended = () => audio.close().catch(() => {});
-      tone.start(now);
-      tone.stop(now+.33);
+      const start = audio.currentTime + .02;
+      const notes = [[392,0,.13],[293.66,.16,.13],[196,.32,.27]];
+      notes.forEach(([frequency,offset,duration],index) => {
+        const at = start + offset;
+        const tone = audio.createOscillator();
+        const gain = audio.createGain();
+        tone.type = 'triangle';
+        tone.frequency.value = frequency;
+        gain.gain.setValueAtTime(.001,at);
+        gain.gain.exponentialRampToValueAtTime(.15,at+.02);
+        gain.gain.exponentialRampToValueAtTime(.001,at+duration);
+        tone.connect(gain);
+        gain.connect(audio.destination);
+        if (index===notes.length-1) tone.onended = () => audio.close().catch(() => {});
+        tone.start(at);
+        tone.stop(at+duration);
+      });
     } catch {
       await audio.close().catch(() => {});
-    }
-  }
-  function playPfui() {
-    const fallback = () => playPfuiTone().catch(() => {});
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return fallback();
-    try {
-      const speech = new window.SpeechSynthesisUtterance('Pfui!');
-      speech.lang = 'de-DE';
-      speech.onerror = fallback;
-      window.speechSynthesis.speak(speech);
-    } catch {
-      fallback();
     }
   }
   answer.addEventListener('change',() => {
@@ -366,9 +358,9 @@ button{background:#263b40;color:#fffaf0;cursor:pointer}
     sliders.forEach(input => { input.value = input.defaultValue; });
     fanfarePlayed = false;
     draw();
-    status.textContent = 'Pfui! Falsche Gasse. Die Pläne sind zurückgesetzt.';
+    status.textContent = 'Falsche Gasse. Die Pläne sind zurückgesetzt.';
     sliders[0].focus();
-    playPfui();
+    playWrongAnswerTone().catch(() => {});
   });
   routeForm.addEventListener('submit',event => {
     event.preventDefault();
