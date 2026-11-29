@@ -27,7 +27,11 @@ select,input[type=text],button{padding:.45em .7em;border:1px solid var(--border)
 button{background:#263b40;color:#fffaf0;cursor:pointer}
 :focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .botengang{border-top:1px solid var(--border);padding-top:1rem}
-.botengang [role=status]{font-weight:600}
+.botengang [role=status]{font-weight:600;width:100%}
+.final-fund{padding:clamp(20px,5vw,38px);border:2px solid #ad762c;border-radius:8px;background:#fff1ce;color:#38250f;text-align:center}
+.final-fund h3{font-size:clamp(2.35rem,7vw,4rem);margin-bottom:.35em;color:#704415}
+.final-fund strong{display:flex;justify-content:center;flex-wrap:wrap;gap:.1em .8em;margin-top:.45em;font-size:clamp(1.2rem,4vw,1.85rem);font-variant-numeric:tabular-nums}
+.final-fund strong span{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -61,7 +65,14 @@ button{background:#263b40;color:#fffaf0;cursor:pointer}
       <input class="form-control" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off">
     </label>
     <button class="btn btn-primary" type="submit">Code prüfen</button>
-    <p role="status" aria-live="polite"></p>
+    <div role="status" aria-live="polite" aria-atomic="true">
+      <p class="code-feedback" hidden></p>
+      <div class="final-fund" hidden>
+        <h3>Bravo Cacher!</h3>
+        <p>Das sind die Koordinaten</p>
+        <strong><span>N47° 23.380'</span> <span>E8° 33.550'</span></strong>
+      </div>
+    </div>
   </form>
 </section>
 <style>
@@ -85,7 +96,8 @@ button{background:#263b40;color:#fffaf0;cursor:pointer}
   const status = root.querySelector('[role="status"]');
   const answer = root.querySelector('select');
   const routeForm = root.querySelector('.botengang');
-  const routeResult = routeForm.querySelector('[role="status"]');
+  const routeResult = routeForm.querySelector('.code-feedback');
+  const finalFund = routeForm.querySelector('.final-fund');
   let fanfarePlayed = false;
   let finalFanfarePlayed = false;
   const styles = getComputedStyle(root);
@@ -366,10 +378,13 @@ button{background:#263b40;color:#fffaf0;cursor:pointer}
     event.preventDefault();
     const code = routeForm.querySelector('input').value;
     if (code!=='8367') {
+      finalFund.hidden = true;
+      routeResult.hidden = false;
       routeResult.textContent = 'Die Reihenfolge passt noch nicht. Prüfe, welche zwei Lieferungen unmittelbar aufeinanderfolgen.';
       return;
     }
-    routeResult.textContent = "Bravo Cacher! Das sind die Koordinaten N47° 23.380' E8° 33.550'";
+    routeResult.hidden = true;
+    finalFund.hidden = false;
     if (!finalFanfarePlayed) {
       finalFanfarePlayed = true;
       playFanfare().catch(() => {});
