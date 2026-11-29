@@ -170,7 +170,7 @@ button{background:#263b40;color:#fffaf0;cursor:pointer}
     answer.parentElement.hidden = !aligned;
     routeForm.hidden = !solved;
     const message = solved ? 'Im heutigen Posthof lag das Färbergässli. Die vier Hausnummern stehen auf dem alten Plan.'
-      : aligned ? (answer.value ? 'Diese Gasse ist auf beiden Plänen zu sehen.' : 'Die Pläne liegen übereinander. Welche Gasse gibt es nur 1908?')
+      : aligned ? 'Die Pläne liegen übereinander. Welche Gasse gibt es nur 1908?'
       : 'Richte Kirche, Brunnen und Werkhof aneinander aus.';
     if (status.textContent !== message) status.textContent = message;
     const {width,height} = canvas.getBoundingClientRect();
@@ -322,7 +322,54 @@ button{background:#263b40;color:#fffaf0;cursor:pointer}
     }
   }
   sliders.forEach(input => input.addEventListener('input',() => draw(true)));
-  answer.addEventListener('change',draw);
+  async function playPfuiTone() {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    const audio = new AudioContext();
+    try {
+      await audio.resume();
+      const now = audio.currentTime;
+      const tone = audio.createOscillator();
+      const gain = audio.createGain();
+      tone.type = 'triangle';
+      tone.frequency.setValueAtTime(280,now);
+      tone.frequency.exponentialRampToValueAtTime(105,now+.28);
+      gain.gain.setValueAtTime(.12,now);
+      gain.gain.exponentialRampToValueAtTime(.001,now+.32);
+      tone.connect(gain);
+      gain.connect(audio.destination);
+      tone.onended = () => audio.close().catch(() => {});
+      tone.start(now);
+      tone.stop(now+.33);
+    } catch {
+      await audio.close().catch(() => {});
+    }
+  }
+  function playPfui() {
+    const fallback = () => playPfuiTone().catch(() => {});
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return fallback();
+    try {
+      const speech = new window.SpeechSynthesisUtterance('Pfui!');
+      speech.lang = 'de-DE';
+      speech.onerror = fallback;
+      window.speechSynthesis.speak(speech);
+    } catch {
+      fallback();
+    }
+  }
+  answer.addEventListener('change',() => {
+    if (!answer.value || answer.value==='Färbergässli') {
+      draw();
+      return;
+    }
+    answer.value = '';
+    sliders.forEach(input => { input.value = input.defaultValue; });
+    fanfarePlayed = false;
+    draw();
+    status.textContent = 'Pfui! Falsche Gasse. Die Pläne sind zurückgesetzt.';
+    sliders[0].focus();
+    playPfui();
+  });
   routeForm.addEventListener('submit',event => {
     event.preventDefault();
     const code = routeForm.querySelector('input').value;
