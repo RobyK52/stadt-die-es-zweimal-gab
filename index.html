@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Die Stadt, die es zweimal gab</title>
+<style>
+:root {
+  color-scheme: light;
+  --background:#fffaf0; --foreground:#29261f; --muted:#f2e9d8;
+  --muted-foreground:#585348; --border:#bdb2a1; --blue:#246184; --orange:#98401d;
+  --font-size-base:16px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--foreground);font:1rem/1.55 system-ui,sans-serif}
+main{max-width:850px;margin:auto;padding:clamp(16px,4vw,40px)}
+h1,h3,p{margin:0}
+h1,h3{font-family:Georgia,serif;font-weight:normal;line-height:1.12}
+h1{font-size:clamp(2rem,5vw,3.5rem)}
+.intro{max-width:65ch;color:var(--muted-foreground)}
+.viz-row{display:flex;flex-wrap:wrap}
+canvas{border:1px solid var(--border);border-radius:5px}
+input,select,button{font:inherit;accent-color:var(--blue)}
+input[type=range]{min-height:36px;margin:0}
+select,input[type=text],button{padding:.45em .7em;border:1px solid var(--border);border-radius:4px;background:var(--background);color:var(--foreground);max-width:100%}
+#verschwundene-gasse input[type=text]{max-width:9rem}
+button{background:#263b40;color:#fffaf0;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.botengang{border-top:1px solid var(--border);padding-top:1rem}
+.botengang [role=status]{font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<section id="verschwundene-gasse">
+  <h1>Die Stadt, die es zweimal gab</h1>
+  <p class="intro">Im Stadtarchiv liegt ein vergessener Plan von 1908. Vergleiche ihn mit dem heutigen Quartierplan. Kirche, Brunnen und Werkhof helfen dir, die beiden PlÃ¤ne zur Deckung zu bringen.</p>
+  <div class="viz-row map-key">
+    <span><b class="modern">â—</b> Stadtplan 2026</span>
+    <span><b class="historic">â—‡</b> Stadtplan 1908</span>
+  </div>
+  <canvas role="img" aria-label="Zwei Ã¼bereinanderliegende PlÃ¤ne eines erfundenen Quartiers mit Kirche, Brunnen und Werkhof"></canvas>
+  <div class="map-controls">
+    <label>Seitlich <input class="form-range" type="range" min="-60" max="60" value="34" aria-label="Alten Plan seitlich verschieben"></label>
+    <label>Hoch / tief <input class="form-range" type="range" min="-45" max="45" value="-20" aria-label="Alten Plan hoch oder tief verschieben"></label>
+    <label>Drehen <input class="form-range" type="range" min="-16" max="16" value="10" aria-label="Alten Plan drehen"></label>
+    <label>Massstab <input class="form-range" type="range" min="75" max="150" value="100" aria-label="Massstab des alten Plans Ã¤ndern"></label>
+  </div>
+  <p role="status" aria-live="polite">Richte Kirche, Brunnen und Werkhof aneinander aus.</p>
+  <label class="form-label" hidden>Welche Gasse fehlt im heutigen Plan?
+    <select class="form-select">
+      <option value="">Gasse auswÃ¤hlen</option>
+      <option>Marktgasse</option><option>FÃ¤rbergÃ¤ssli</option><option>MÃ¼hlgasse</option>
+    </select>
+  </label>
+  <form class="botengang" hidden>
+    <h3>Botenzettel von 1908</h3>
+    <p>Â«Zwischen dem Buchbinder und der Apotheke liegt genau eine Lieferung. Die Apotheke kommt direkt nach der FÃ¤rberei. Ich gehe zum BÃ¤cker, bevor ich beim Buchbinder klingle. Haus Nr. 56 ist mein dritter oder vierter Halt.Â»</p>
+    <p class="text-small">Lies die Einerziffern der alten Hausnummern in der Reihenfolge der Lieferungen.</p>
+    <label class="form-label">Vierstelliger Botencode
+      <input class="form-control" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off">
+    </label>
+    <button class="btn btn-primary" type="submit">Code prÃ¼fen</button>
+    <p role="status" aria-live="polite"></p>
+  </form>
+</section>
+<style>
+  #verschwundene-gasse { display:grid; gap:calc(var(--font-size-base, 14px)*.65); }
+  #verschwundene-gasse canvas { display:block; width:100%; height:clamp(250px,42vw,360px); }
+  #verschwundene-gasse .map-key { gap:1rem; }
+  #verschwundene-gasse .modern { color:var(--blue); }
+  #verschwundene-gasse .historic { color:var(--orange); }
+  #verschwundene-gasse .map-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+  #verschwundene-gasse input { display:block; width:100%; }
+  #verschwundene-gasse select { display:block; margin-top:.4rem; }
+  #verschwundene-gasse .botengang { display:grid; gap:.65rem; justify-items:start; }
+  #verschwundene-gasse [hidden] { display:none; }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('verschwundene-gasse');
+  const canvas = root.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  const sliders = [...root.querySelectorAll('input[type="range"]')];
+  const status = root.querySelector('[role="status"]');
+  const answer = root.querySelector('select');
+  const routeForm = root.querySelector('.botengang');
+  const routeResult = routeForm.querySelector('[role="status"]');
+  let fanfarePlayed = false;
+  let finalFanfarePlayed = false;
+  const styles = getComputedStyle(root);
+  const color = (name, fallback) => styles.getPropertyValue(name).trim() || fallback;
+  const landmarks = [[112,82,'Kirche'],[290,127,'Brunnen'],[432,231,'Werkhof']];
+  const roads = [
+    [[15,108],[112,82],[212,91],[290,127],[455,117],[545,86]],
+    [[27,231],[137,207],[244,218],[318,247],[432,231],[542,195]],
+    [[179,12],[157,63],[112,82],[101,154],[137,207],[115,277]],
+    [[345,17],[317,64],[290,127],[311,184],[318,247],[341,280]],
+    [[469,19],[455,117],[474,175],[432,231],[452,277]]
+  ];
+  const missing = [[101,154],[193,155],[244,169],[311,184]];
+  const blocks = [[29,26,72,34],[199,30,89,43],[349,37,80,48],[14,135,58,51],[152,105,54,25],[345,138,75,36],[165,172,43,21],[347,190,61,28],[474,209,55,34],[156,235,75,31],[490,104,51,41]];
+  const oldHouses = [[44,33,13,10],[62,33,12,10],[81,34,11,9],[205,34,14,9],[220,34,12,9],
+    [25,140,13,10],[157,110,17,12],[114,160,12,9],[165,161,10,10],[228,173,12,9],
+    [278,181,13,9],[354,193,18,12],[414,211,11,12]];
+  const oldFields = [[352,39,72,39,'Obstgarten'],[351,139,60,25,'GÃ¤rten'],[475,213,49,25,'Wiese']];
+  const oldLanes = [[78,76],[129,207],[207,214],[277,233],[318,247]];
+  const sideStreets = [
+    [[103,18],[101,54],[112,82]],
+    [[211,91],[221,57],[235,12]],
+    [[317,64],[386,81],[455,117]],
+    [[456,52],[502,57],[546,39]],
+    [[71,94],[68,125],[74,162],[69,221]],
+    [[311,184],[366,176],[409,174],[474,175]],
+    [[379,121],[369,158],[366,176],[368,235]],
+    [[318,247],[266,259],[231,277]],
+    [[492,216],[501,244],[537,260]]
+  ];
+  const brook = [[12,252],[57,248],[93,254],[131,264],[170,273],[218,276],[257,281],[302,275],[349,262],[398,253],[451,252],[505,263],[554,257]];
+  function path(points) {
+    ctx.beginPath();
+    points.forEach(([x,y],index) => index ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    ctx.stroke();
+  }
+  async function playFanfare() {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    const audio = new AudioContext();
+    try {
+      await audio.resume();
+      const start = audio.currentTime + .02;
+      const notes = [
+        [392,0,.13],[523.25,.14,.13],[659.25,.28,.13],
+        [783.99,.42,.4],[523.25,.42,.4],[659.25,.42,.4]
+      ];
+      notes.forEach(([frequency,offset,length],index) => {
+        const tone = audio.createOscillator();
+        const gain = audio.createGain();
+        const at = start + offset;
+        tone.type = 'triangle';
+        tone.frequency.value = frequency;
+        gain.gain.setValueAtTime(.001,at);
+        gain.gain.exponentialRampToValueAtTime(index<4 ? .14 : .065,at+.025);
+        gain.gain.exponentialRampToValueAtTime(.001,at+length);
+        tone.connect(gain);
+        gain.connect(audio.destination);
+        if (index===notes.length-1) tone.onended = () => audio.close().catch(() => {});
+        tone.start(at);
+        tone.stop(at+length);
+      });
+    } catch {
+      await audio.close().catch(() => {});
+    }
+  }
+  function draw(playOnMatch = false) {
+    const [x,y,angle,zoom] = sliders.map(input => Number(input.value));
+    const scale = zoom / 125;
+    const radians = angle * Math.PI / 180;
+    const aligned = landmarks.every(([lx,ly]) => {
+      const dx = (lx-280)*scale, dy = (ly-145)*scale;
+      const px = 280+x+dx*Math.cos(radians)-dy*Math.sin(radians);
+      const py = 145+y+dx*Math.sin(radians)+dy*Math.cos(radians);
+      return Math.hypot(px-lx,py-ly)<=4;
+    });
+    if (aligned && playOnMatch === true && !fanfarePlayed) {
+      fanfarePlayed = true;
+      playFanfare().catch(() => {});
+    }
+    const solved = aligned && answer.value==='FÃ¤rbergÃ¤ssli';
+    answer.parentElement.hidden = !aligned;
+    routeForm.hidden = !solved;
+    const message = solved ? 'Im heutigen Posthof lag das FÃ¤rbergÃ¤ssli. Die vier Hausnummern stehen auf dem alten Plan.'
+      : aligned ? (answer.value ? 'Diese Gasse ist auf beiden PlÃ¤nen zu sehen.' : 'Die PlÃ¤ne liegen Ã¼bereinander. Welche Gasse gibt es nur 1908?')
+      : 'Richte Kirche, Brunnen und Werkhof aneinander aus.';
+    if (status.textContent !== message) status.textContent = message;
+    const {width,height} = canvas.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = width * ratio;
+    canvas.height = height * ratio;
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.fillStyle = color('--muted','Canvas');
+    ctx.fillRect(0,0,width,height);
+    ctx.scale(width/560,height/290);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = color('--muted-foreground','GrayText');
+    ctx.globalAlpha = .12;
+    ctx.lineWidth = .55;
+    for (let x=20;x<560;x+=40) path([[x,0],[x,290]]);
+    for (let y=20;y<290;y+=40) path([[0,y],[560,y]]);
+    ctx.strokeStyle = color('--blue','LinkText');
+    ctx.globalAlpha = .22;
+    ctx.lineWidth = 9;
+    path(brook);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = color('--border','GrayText');
+    ctx.lineWidth = .8;
+    blocks.forEach(([bx,by,bw,bh], blockIndex) => {
+      const count = Math.max(2,Math.round(bw/15));
+      const plotWidth = bw/count;
+      ctx.strokeRect(bx,by,bw,bh);
+      for (let i=0;i<count;i++) {
+        const px = bx+i*plotWidth;
+        if (i) path([[px,by],[px,by+bh]]);
+        const front = 6+(i*7+blockIndex*3)%10;
+        const back = 5+(i*3+blockIndex*7)%8;
+        ctx.fillStyle = color('--muted-foreground','GrayText');
+        ctx.globalAlpha = .32;
+        const inset = (i+blockIndex)%3===0 ? 3 : 2;
+        ctx.fillRect(px+inset,by+2,plotWidth-inset-2,front);
+        if ((i+blockIndex)%3!==0) ctx.fillRect(px+2,by+bh-back-2,plotWidth-4,back);
+        ctx.globalAlpha = 1;
+      }
+    });
+    ctx.strokeStyle = color('--muted-foreground','GrayText');
+    ctx.globalAlpha = .45;
+    ctx.lineWidth = 5.8;
+    sideStreets.forEach(path);
+    ctx.lineWidth = 8.5;
+    roads.forEach(path);
+    ctx.strokeStyle = color('--background','Canvas');
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 4.4;
+    sideStreets.forEach(path);
+    ctx.lineWidth = 7;
+    roads.forEach(path);
+    ctx.strokeStyle = color('--blue','LinkText');
+    ctx.globalAlpha = .4;
+    ctx.lineWidth = 1.4;
+    roads.forEach(path);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = ctx.strokeStyle;
+    landmarks.forEach(([lx,ly]) => {ctx.beginPath();ctx.arc(lx,ly,5,0,Math.PI*2);ctx.fill();});
+    ctx.save();
+    ctx.translate(280+x,145+y);
+    ctx.rotate(radians);
+    ctx.scale(scale,scale);
+    ctx.translate(-280,-145);
+    ctx.strokeStyle = color('--orange','CanvasText');
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.lineWidth = .8;
+    oldFields.forEach(([fx,fy,fw,fh,name]) => {
+      ctx.globalAlpha = .1;
+      ctx.fillRect(fx,fy,fw,fh);
+      ctx.globalAlpha = .58;
+      ctx.strokeRect(fx,fy,fw,fh);
+      for (let row=fy+5;row<fy+fh-2;row+=6) {
+        if (name==='Obstgarten') {
+          for (let tx=fx+6;tx<fx+fw-3;tx+=8) {
+            ctx.beginPath();
+            ctx.arc(tx,row,1.4,0,Math.PI*2);
+            ctx.stroke();
+          }
+        } else {
+          path([[fx+3,row],[fx+fw-3,row]]);
+        }
+      }
+    });
+    ctx.globalAlpha = .82;
+    oldHouses.forEach(([hx,hy,hw,hh]) => {
+      ctx.strokeRect(hx,hy,hw,hh);
+      for (let hatch=2;hatch<hw;hatch+=3)
+        path([[hx+hatch,hy],[hx+Math.max(0,hatch-5),hy+hh]]);
+    });
+    ctx.globalAlpha = .45;
+    ctx.setLineDash([1,3]);
+    path(oldLanes);
+    ctx.globalAlpha = .78;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3,4]);
+    [0,2,4,5,7].forEach(index => path(sideStreets[index]));
+    path(missing);
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6,5]);
+    roads.forEach(path);
+    ctx.setLineDash([]);
+    if (solved) {
+      ctx.lineWidth = 3;
+      path(missing);
+    }
+    landmarks.forEach(([lx,ly]) => path([[lx,ly-8],[lx+8,ly],[lx,ly+8],[lx-8,ly],[lx,ly-8]]));
+    ctx.restore();
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.font = '12px system-ui';
+    ctx.fillStyle = color('--foreground','CanvasText');
+    const label = (lx,ly,name) => ctx.fillText(name,lx*width/560,ly*height/290);
+    landmarks.forEach(([lx,ly,name]) => label(lx+12,ly-10,name));
+    if (aligned) {
+      label(310,103,'Marktgasse');
+      label(223,239,'MÃ¼hlgasse');
+      if (!solved) label(135,147,'FÃ¤rbergÃ¤ssli');
+    }
+    label(525,20,'â†‘ N');
+    if (width>=420) {
+      ctx.fillStyle = color('--muted-foreground','GrayText');
+      label(17,242,'MÃ¼hlebach');
+      label(411,61,'Schulgasse');
+      label(346,167,'Gerbergasse');
+      ctx.fillStyle = color('--orange','CanvasText');
+      oldFields.forEach(([fx,fy,fw,fh,name]) => {
+        const dx = (fx+fw/2-280)*scale, dy = (fy-145)*scale;
+        const px = 280+x+dx*Math.cos(radians)-dy*Math.sin(radians);
+        const py = 145+y+dx*Math.sin(radians)+dy*Math.cos(radians);
+        ctx.textAlign = 'center';
+        label(px,py-4,name);
+      });
+      ctx.textAlign = 'start';
+      ctx.fillStyle = color('--foreground','CanvasText');
+    }
+    if (solved) {
+      ctx.fillStyle = color('--foreground','CanvasText');
+      const stops = [[120,154,'18','BÃ¤cker',-19,25],[170,155,'27','Apotheke',-23,53],
+        [234,166,'43','Buchbinder',-31,23],[288,179,'56','FÃ¤rberei',-22,45]];
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.lineWidth = 1;
+      stops.forEach(([sx,sy,number,name,offset,drop]) => {
+        const px = sx*width/560, py = sy*height/290;
+        path([[px,py],[px,py+drop-12]]);
+        ctx.fillText(number,px-7,py-5);
+        ctx.fillText(name,px+offset,py+drop);
+      });
+    }
+  }
+  sliders.forEach(input => input.addEventListener('input',() => draw(true)));
+  answer.addEventListener('change',draw);
+  routeForm.addEventListener('submit',event => {
+    event.preventDefault();
+    const code = routeForm.querySelector('input').value;
+    if (code!=='8367') {
+      routeResult.textContent = 'Die Reihenfolge passt noch nicht. PrÃ¼fe, welche zwei Lieferungen unmittelbar aufeinanderfolgen.';
+      return;
+    }
+    routeResult.textContent = "Bravo Cacher! Das sind die Koordinaten N47Â° 23.380' E8Â° 33.550'";
+    if (!finalFanfarePlayed) {
+      finalFanfarePlayed = true;
+      playFanfare().catch(() => {});
+    }
+  });
+  new ResizeObserver(draw).observe(canvas);
+  draw();
+})();
+</script>
+
+</main>
+</body>
+</html>
