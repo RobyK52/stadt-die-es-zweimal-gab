@@ -34,33 +34,33 @@ button{background:#263b40;color:#fffaf0;cursor:pointer}
 <main>
 <section id="verschwundene-gasse">
   <h1>Die Stadt, die es zweimal gab</h1>
-  <p class="intro">Im Stadtarchiv liegt ein vergessener Plan von 1908. Vergleiche ihn mit dem heutigen Quartierplan. Kirche, Brunnen und Werkhof helfen dir, die beiden PlÃ¤ne zur Deckung zu bringen.</p>
+  <p class="intro">Im Stadtarchiv liegt ein vergessener Plan von 1908. Vergleiche ihn mit dem heutigen Quartierplan. Kirche, Brunnen und Werkhof helfen dir, die beiden Pläne zur Deckung zu bringen.</p>
   <div class="viz-row map-key">
-    <span><b class="modern">â—</b> Stadtplan 2026</span>
-    <span><b class="historic">â—‡</b> Stadtplan 1908</span>
+    <span><b class="modern">●</b> Stadtplan 2026</span>
+    <span><b class="historic">◇</b> Stadtplan 1908</span>
   </div>
-  <canvas role="img" aria-label="Zwei Ã¼bereinanderliegende PlÃ¤ne eines erfundenen Quartiers mit Kirche, Brunnen und Werkhof"></canvas>
+  <canvas role="img" aria-label="Zwei übereinanderliegende Pläne eines erfundenen Quartiers mit Kirche, Brunnen und Werkhof"></canvas>
   <div class="map-controls">
     <label>Seitlich <input class="form-range" type="range" min="-60" max="60" value="34" aria-label="Alten Plan seitlich verschieben"></label>
     <label>Hoch / tief <input class="form-range" type="range" min="-45" max="45" value="-20" aria-label="Alten Plan hoch oder tief verschieben"></label>
     <label>Drehen <input class="form-range" type="range" min="-16" max="16" value="10" aria-label="Alten Plan drehen"></label>
-    <label>Massstab <input class="form-range" type="range" min="75" max="150" value="100" aria-label="Massstab des alten Plans Ã¤ndern"></label>
+    <label>Massstab <input class="form-range" type="range" min="75" max="150" value="100" aria-label="Massstab des alten Plans ändern"></label>
   </div>
   <p role="status" aria-live="polite">Richte Kirche, Brunnen und Werkhof aneinander aus.</p>
   <label class="form-label" hidden>Welche Gasse fehlt im heutigen Plan?
     <select class="form-select">
-      <option value="">Gasse auswÃ¤hlen</option>
-      <option>Marktgasse</option><option>FÃ¤rbergÃ¤ssli</option><option>MÃ¼hlgasse</option>
+      <option value="">Gasse auswählen</option>
+      <option>Marktgasse</option><option>Färbergässli</option><option>Mühlgasse</option>
     </select>
   </label>
   <form class="botengang" hidden>
     <h3>Botenzettel von 1908</h3>
-    <p>Â«Zwischen dem Buchbinder und der Apotheke liegt genau eine Lieferung. Die Apotheke kommt direkt nach der FÃ¤rberei. Ich gehe zum BÃ¤cker, bevor ich beim Buchbinder klingle. Haus Nr. 56 ist mein dritter oder vierter Halt.Â»</p>
+    <p>«Zwischen dem Buchbinder und der Apotheke liegt genau eine Lieferung. Die Apotheke kommt direkt nach der Färberei. Ich gehe zum Bäcker, bevor ich beim Buchbinder klingle. Haus Nr. 56 ist mein dritter oder vierter Halt.»</p>
     <p class="text-small">Lies die Einerziffern der alten Hausnummern in der Reihenfolge der Lieferungen.</p>
     <label class="form-label">Vierstelliger Botencode
       <input class="form-control" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off">
     </label>
-    <button class="btn btn-primary" type="submit">Code prÃ¼fen</button>
+    <button class="btn btn-primary" type="submit">Code prüfen</button>
     <p role="status" aria-live="polite"></p>
   </form>
 </section>
@@ -103,7 +103,7 @@ button{background:#263b40;color:#fffaf0;cursor:pointer}
   const oldHouses = [[44,33,13,10],[62,33,12,10],[81,34,11,9],[205,34,14,9],[220,34,12,9],
     [25,140,13,10],[157,110,17,12],[114,160,12,9],[165,161,10,10],[228,173,12,9],
     [278,181,13,9],[354,193,18,12],[414,211,11,12]];
-  const oldFields = [[352,39,72,39,'Obstgarten'],[351,139,60,25,'GÃ¤rten'],[475,213,49,25,'Wiese']];
+  const oldFields = [[352,39,72,39,'Obstgarten'],[351,139,60,25,'Gärten'],[475,213,49,25,'Wiese']];
   const oldLanes = [[78,76],[129,207],[207,214],[277,233],[318,247]];
   const sideStreets = [
     [[103,18],[101,54],[112,82]],
@@ -166,11 +166,11 @@ button{background:#263b40;color:#fffaf0;cursor:pointer}
       fanfarePlayed = true;
       playFanfare().catch(() => {});
     }
-    const solved = aligned && answer.value==='FÃ¤rbergÃ¤ssli';
+    const solved = aligned && answer.value==='Färbergässli';
     answer.parentElement.hidden = !aligned;
     routeForm.hidden = !solved;
-    const message = solved ? 'Im heutigen Posthof lag das FÃ¤rbergÃ¤ssli. Die vier Hausnummern stehen auf dem alten Plan.'
-      : aligned ? (answer.value ? 'Diese Gasse ist auf beiden PlÃ¤nen zu sehen.' : 'Die PlÃ¤ne liegen Ã¼bereinander. Welche Gasse gibt es nur 1908?')
+    const message = solved ? 'Im heutigen Posthof lag das Färbergässli. Die vier Hausnummern stehen auf dem alten Plan.'
+      : aligned ? (answer.value ? 'Diese Gasse ist auf beiden Plänen zu sehen.' : 'Die Pläne liegen übereinander. Welche Gasse gibt es nur 1908?')
       : 'Richte Kirche, Brunnen und Werkhof aneinander aus.';
     if (status.textContent !== message) status.textContent = message;
     const {width,height} = canvas.getBoundingClientRect();
@@ -287,13 +287,13 @@ button{background:#263b40;color:#fffaf0;cursor:pointer}
     landmarks.forEach(([lx,ly,name]) => label(lx+12,ly-10,name));
     if (aligned) {
       label(310,103,'Marktgasse');
-      label(223,239,'MÃ¼hlgasse');
-      if (!solved) label(135,147,'FÃ¤rbergÃ¤ssli');
+      label(223,239,'Mühlgasse');
+      if (!solved) label(135,147,'Färbergässli');
     }
-    label(525,20,'â†‘ N');
+    label(525,20,'↑ N');
     if (width>=420) {
       ctx.fillStyle = color('--muted-foreground','GrayText');
-      label(17,242,'MÃ¼hlebach');
+      label(17,242,'Mühlebach');
       label(411,61,'Schulgasse');
       label(346,167,'Gerbergasse');
       ctx.fillStyle = color('--orange','CanvasText');
@@ -309,8 +309,8 @@ button{background:#263b40;color:#fffaf0;cursor:pointer}
     }
     if (solved) {
       ctx.fillStyle = color('--foreground','CanvasText');
-      const stops = [[120,154,'18','BÃ¤cker',-19,25],[170,155,'27','Apotheke',-23,53],
-        [234,166,'43','Buchbinder',-31,23],[288,179,'56','FÃ¤rberei',-22,45]];
+      const stops = [[120,154,'18','Bäcker',-19,25],[170,155,'27','Apotheke',-23,53],
+        [234,166,'43','Buchbinder',-31,23],[288,179,'56','Färberei',-22,45]];
       ctx.strokeStyle = ctx.fillStyle;
       ctx.lineWidth = 1;
       stops.forEach(([sx,sy,number,name,offset,drop]) => {
@@ -327,10 +327,10 @@ button{background:#263b40;color:#fffaf0;cursor:pointer}
     event.preventDefault();
     const code = routeForm.querySelector('input').value;
     if (code!=='8367') {
-      routeResult.textContent = 'Die Reihenfolge passt noch nicht. PrÃ¼fe, welche zwei Lieferungen unmittelbar aufeinanderfolgen.';
+      routeResult.textContent = 'Die Reihenfolge passt noch nicht. Prüfe, welche zwei Lieferungen unmittelbar aufeinanderfolgen.';
       return;
     }
-    routeResult.textContent = "Bravo Cacher! Das sind die Koordinaten N47Â° 23.380' E8Â° 33.550'";
+    routeResult.textContent = "Bravo Cacher! Das sind die Koordinaten N47° 23.380' E8° 33.550'";
     if (!finalFanfarePlayed) {
       finalFanfarePlayed = true;
       playFanfare().catch(() => {});
